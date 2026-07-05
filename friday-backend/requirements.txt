@@ -1,0 +1,12 @@
+fastapi
+uvicorn[standard]
+python-socketio
+google-genai
+faster-whisper
+edge-tts
+pywin32
+pycaw
+numpy
+sounddevice
+soundfile
+python-dotenv

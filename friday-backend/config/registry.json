@@ -1,0 +1,10 @@
+{
+  "notepad": "notepad.exe",
+  "calculator": "calc.exe",
+  "paint": "mspaint.exe",
+  "whatsapp": "whatsapp:",
+  "chrome": "chrome.exe",
+  "browser": "explorer.exe https://google.com",
+  "youtube": "explorer.exe https://youtube.com",
+  "spotify": "explorer.exe https://open.spotify.com"
+}

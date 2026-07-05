@@ -1,0 +1,30 @@
+# Environments
+.env
+*.env
+.env.*
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+temp/
+*.mp3
+*.wav
+
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+build/
+dist/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
