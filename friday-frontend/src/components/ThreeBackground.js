@@ -31,6 +31,9 @@ export default function ThreeBackground() {
     });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.domElement.style.display = "block";
+    renderer.domElement.style.width = "100%";
+    renderer.domElement.style.height = "100%";
     container.appendChild(renderer.domElement);
 
     // 1. Cyber Grid Floor
@@ -40,44 +43,13 @@ export default function ThreeBackground() {
     gridHelper.material.opacity = 0.4;
     scene.add(gridHelper);
 
-    // 2. Secondary Ceiling Grid (mirrored subtle reflection)
+    // Secondary Ceiling Grid (mirrored subtle reflection)
     const ceilingGrid = new THREE.GridHelper(300, 100, 0x06b6d4, 0x041f2e);
     ceilingGrid.position.y = 45;
     ceilingGrid.rotation.x = Math.PI;
     ceilingGrid.material.transparent = true;
     ceilingGrid.material.opacity = 0.15;
     scene.add(ceilingGrid);
-
-    // 3. Floating Holographic Dust / Data Motes
-    const particleCount = 1200;
-    const geometry = new THREE.BufferGeometry();
-    const positions = new Float32Array(particleCount * 3);
-    const scales = new Float32Array(particleCount);
-    const speeds = new Float32Array(particleCount);
-
-    for (let i = 0; i < particleCount * 3; i += 3) {
-      positions[i] = (Math.random() - 0.5) * 200; // X
-      positions[i + 1] = (Math.random() - 0.5) * 80; // Y
-      positions[i + 2] = (Math.random() - 0.5) * 150; // Z
-
-      scales[i / 3] = Math.random() * 1.5 + 0.5;
-      speeds[i / 3] = Math.random() * 0.05 + 0.01;
-    }
-
-    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    geometry.setAttribute("scale", new THREE.BufferAttribute(scales, 1));
-
-    // Custom shader material for glowing circular points
-    const material = new THREE.PointsMaterial({
-      color: 0x22d3ee,
-      size: 1.2,
-      transparent: true,
-      opacity: 0.5,
-      blending: THREE.AdditiveBlending,
-    });
-
-    const particles = new THREE.Points(geometry, material);
-    scene.add(particles);
 
     // Mouse parallax tracking
     let mouseX = 0;
@@ -106,11 +78,11 @@ export default function ThreeBackground() {
 
     // Animation Loop
     let animationId;
-    let clock = new THREE.Clock();
+    const startTime = performance.now();
 
     const animate = () => {
       animationId = requestAnimationFrame(animate);
-      const elapsedTime = clock.getElapsedTime();
+      const elapsedTime = (performance.now() - startTime) * 0.001;
 
       // Smooth camera damping (lerp) towards mouse target
       camera.position.x += (targetX - camera.position.x) * 0.04;
@@ -120,21 +92,6 @@ export default function ThreeBackground() {
       // Animate grid moving forward like flying through a cyber corridor
       gridHelper.position.z = (elapsedTime * 4) % 3;
       ceilingGrid.position.z = (elapsedTime * 3) % 3;
-
-      // Animate particles drifting and oscillating
-      const posArr = geometry.attributes.position.array;
-      for (let i = 0; i < particleCount; i++) {
-        const i3 = i * 3;
-        posArr[i3 + 1] += Math.sin(elapsedTime * speeds[i] * 5 + i) * 0.03; // Vertical bobbing
-        posArr[i3 + 2] += speeds[i] * 0.5; // Drift forward
-
-        // Reset particle if it drifts past camera
-        if (posArr[i3 + 2] > 70) {
-          posArr[i3 + 2] = -80;
-          posArr[i3] = (Math.random() - 0.5) * 200;
-        }
-      }
-      geometry.attributes.position.needsUpdate = true;
 
       renderer.render(scene, camera);
     };
@@ -150,8 +107,6 @@ export default function ThreeBackground() {
         container.removeChild(renderer.domElement);
       }
       renderer.dispose();
-      geometry.dispose();
-      material.dispose();
     };
   }, []);
 

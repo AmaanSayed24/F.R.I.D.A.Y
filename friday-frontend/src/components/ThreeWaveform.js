@@ -35,6 +35,9 @@ export default function ThreeWaveform({ status }) {
     });
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.domElement.style.display = "block";
+    renderer.domElement.style.width = "100%";
+    renderer.domElement.style.height = "100%";
     container.appendChild(renderer.domElement);
 
     const waveGroup = new THREE.Group();
@@ -100,12 +103,12 @@ export default function ThreeWaveform({ status }) {
 
     // Animation Loop
     let animationId;
-    let clock = new THREE.Clock();
+    const startTime = performance.now();
     let currentHexColor = colors.ready;
 
     const animate = () => {
       animationId = requestAnimationFrame(animate);
-      const elapsedTime = clock.getElapsedTime();
+      const elapsedTime = (performance.now() - startTime) * 0.001;
 
       const currentStatus = statusRef.current || "ready";
       const targetColorHex = colors[currentStatus] || colors.ready;
@@ -182,8 +185,8 @@ export default function ThreeWaveform({ status }) {
   }, []);
 
   return (
-    <div className="w-full h-full min-h-[70px] flex items-center justify-center relative select-none">
-      <div ref={containerRef} className="w-full h-full max-h-[90px]" />
+    <div className="w-full h-full min-h-[70px] flex items-center justify-center relative select-none overflow-hidden">
+      <div ref={containerRef} className="absolute inset-0 w-full h-full max-h-[90px] overflow-hidden" />
     </div>
   );
 }

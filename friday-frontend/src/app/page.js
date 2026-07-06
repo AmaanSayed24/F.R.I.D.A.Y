@@ -14,6 +14,7 @@ const ThreeHoloCore = dynamic(() => import("@/components/ThreeHoloCore"), { ssr:
 const ThreeHoloGlobe = dynamic(() => import("@/components/ThreeHoloGlobe"), { ssr: false });
 const ThreeWaveform = dynamic(() => import("@/components/ThreeWaveform"), { ssr: false });
 const ThreeDataMatrix = dynamic(() => import("@/components/ThreeDataMatrix"), { ssr: false });
+const ThreeNeuralNetwork = dynamic(() => import("@/components/ThreeNeuralNetwork"), { ssr: false });
 
 export default function Home() {
   const [socket, setSocket] = useState(null);
@@ -358,7 +359,7 @@ export default function Home() {
       <ThreeBackground />
 
       {/* HUD HEADER PANEL */}
-      <header className="w-full max-w-7xl flex items-center justify-between border-b border-cyan-500/30 pb-4 mb-6 z-10 glass-panel px-6 py-3 rounded-xl hud-corner shadow-lg">
+      <header className="w-full flex items-center justify-between border-b border-cyan-500/30 pb-4 mb-6 z-10 glass-panel px-6 py-3 rounded-xl hud-corner shadow-lg">
         {/* Left header log info */}
         <div className="flex items-center gap-4">
           <div className="w-10 h-10 rounded-xl border border-cyan-400/50 flex items-center justify-center bg-cyan-950/40 shadow-[0_0_15px_rgba(34,211,238,0.4)]">
@@ -411,12 +412,12 @@ export default function Home() {
       </header>
 
       {/* MAIN HUD CONTENT PANEL */}
-      <div className="w-full max-w-7xl flex-1 flex flex-col z-10">
+      <div className="w-full flex-1 flex flex-col z-10">
         {activeTab === "DASHBOARD" && (
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-stretch">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
             
             {/* ================= LEFT COLUMN ================= */}
-            <section className="md:col-span-3 flex flex-col gap-6 justify-between">
+            <section className="lg:col-span-3 flex flex-col gap-6 justify-between">
               
               {/* Box 1: System Overview Radial Dial */}
               <div className="glass-panel hud-corner p-5 rounded-xl flex flex-col justify-between h-[210px]">
@@ -530,10 +531,10 @@ export default function Home() {
             </section>
 
             {/* ================= CENTER COLUMN ================= */}
-            <section className="md:col-span-6 flex flex-col justify-between gap-6 px-2">
+            <section className="lg:col-span-6 flex flex-col justify-between gap-6 px-2">
               
               {/* Central 3D WebGL Hologram Core */}
-              <div className="flex-1 flex items-center justify-center relative min-h-[360px] glass-panel hud-corner rounded-2xl p-4 shadow-2xl">
+              <div className="flex-1 flex items-center justify-center relative min-h-[480px] glass-panel hud-corner rounded-2xl p-4 shadow-2xl">
                 <ThreeHoloCore status={status} />
               </div>
 
@@ -607,7 +608,7 @@ export default function Home() {
             </section>
 
             {/* ================= RIGHT COLUMN ================= */}
-            <section className="md:col-span-3 flex flex-col gap-6 justify-between">
+            <section className="lg:col-span-3 flex flex-col gap-6 justify-between">
               
               {/* Box 1: Upcoming Schedule timeline */}
               <div className="glass-panel hud-corner p-5 rounded-xl flex flex-col h-[230px] justify-between">
@@ -727,58 +728,14 @@ export default function Home() {
         {/* DATABASE TAB PANEL (Interactive 3D Data Matrix) */}
         {activeTab === "DATABASE" && (
           <div className="flex-1 flex flex-col glass-panel hud-corner rounded-2xl overflow-hidden shadow-2xl animate-fade-in">
-            <ThreeDataMatrix />
+            <ThreeDataMatrix socket={socket} messages={logs} />
           </div>
         )}
 
-        {/* NETWORK TAB PANEL (Expanded 3D Globe & Telemetry) */}
+        {/* NETWORK TAB PANEL (Interactive 3D Neural Knowledge Graph & Memory Matrix) */}
         {activeTab === "NETWORK" && (
-          <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-6 animate-fade-in">
-            <div className="md:col-span-8 glass-panel hud-corner rounded-2xl p-6 flex flex-col items-center justify-center min-h-[500px] relative">
-              <div className="absolute top-4 left-6 text-xs font-mono font-bold text-white tracking-[0.2em] flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                <span>GLOBAL SATELLITE UPLINK & SURVEILLANCE MATRIX</span>
-              </div>
-              <div className="w-full h-[450px]">
-                <ThreeHoloGlobe />
-              </div>
-            </div>
-            <div className="md:col-span-4 flex flex-col gap-6 justify-between">
-              <div className="glass-panel hud-corner p-5 rounded-xl space-y-4">
-                <h3 className="text-xs font-bold text-white tracking-widest uppercase border-b border-cyan-500/20 pb-2">
-                  📡 ACTIVE NODES (18)
-                </h3>
-                <div className="space-y-2 text-xs font-mono">
-                  <div className="flex justify-between p-2 bg-cyan-950/30 rounded border border-cyan-500/20">
-                    <span className="text-cyan-400">AMERICAS HUB</span>
-                    <span className="text-emerald-400 font-bold">ONLINE (2.1ms)</span>
-                  </div>
-                  <div className="flex justify-between p-2 bg-cyan-950/30 rounded border border-cyan-500/20">
-                    <span className="text-cyan-400">EUROPE CENTRAL</span>
-                    <span className="text-emerald-400 font-bold">ONLINE (14.5ms)</span>
-                  </div>
-                  <div className="flex justify-between p-2 bg-cyan-950/30 rounded border border-cyan-500/20">
-                    <span className="text-cyan-400">ASIA PACIFIC</span>
-                    <span className="text-emerald-400 font-bold">ONLINE (28.0ms)</span>
-                  </div>
-                  <div className="flex justify-between p-2 bg-cyan-950/30 rounded border border-cyan-500/20">
-                    <span className="text-cyan-400">ORBITAL RELAY 01</span>
-                    <span className="text-cyan-300 font-bold">SYNCING...</span>
-                  </div>
-                </div>
-              </div>
-              <div className="glass-panel hud-corner p-5 rounded-xl space-y-3 flex-1 flex flex-col justify-between">
-                <h3 className="text-xs font-bold text-white tracking-widest uppercase border-b border-cyan-500/20 pb-2">
-                  🛡️ QUANTUM FIREWALL
-                </h3>
-                <p className="text-xs text-cyan-300/80 leading-relaxed font-mono">
-                  All inbound/outbound packets are encrypted using 512-bit quantum-resistant entanglement keys. Zero unauthorized intrusion attempts detected.
-                </p>
-                <div className="p-3 bg-emerald-950/20 border border-emerald-500/30 rounded text-center text-emerald-400 font-mono font-bold text-xs">
-                  ⚡ THREAT LEVEL: ZERO
-                </div>
-              </div>
-            </div>
+          <div className="flex-1 flex flex-col glass-panel hud-corner rounded-2xl overflow-hidden shadow-2xl animate-fade-in">
+            <ThreeNeuralNetwork registeredApps={registeredApps} onLaunchApp={handleLaunchApp} />
           </div>
         )}
 

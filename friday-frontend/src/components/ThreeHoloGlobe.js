@@ -30,6 +30,9 @@ export default function ThreeHoloGlobe() {
     });
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.domElement.style.display = "block";
+    renderer.domElement.style.width = "100%";
+    renderer.domElement.style.height = "100%";
     container.appendChild(renderer.domElement);
 
     const globeGroup = new THREE.Group();
@@ -195,11 +198,11 @@ export default function ThreeHoloGlobe() {
 
     // Animation Loop
     let animationId;
-    let clock = new THREE.Clock();
+    const startTime = performance.now();
 
     const animate = () => {
       animationId = requestAnimationFrame(animate);
-      const elapsedTime = clock.getElapsedTime();
+      const elapsedTime = (performance.now() - startTime) * 0.001;
 
       // Auto rotation inertia when not dragging
       if (!isDragging) {
@@ -273,8 +276,8 @@ export default function ThreeHoloGlobe() {
   }, []);
 
   return (
-    <div className="w-full h-full flex items-center justify-center min-h-[160px] relative select-none">
-      <div ref={containerRef} className="w-full h-full min-h-[180px] cursor-grab active:cursor-grabbing" />
+    <div className="w-full h-full flex items-center justify-center min-h-[160px] relative select-none overflow-hidden">
+      <div ref={containerRef} className="absolute inset-0 w-full h-full min-h-[180px] cursor-grab active:cursor-grabbing overflow-hidden" />
     </div>
   );
 }
