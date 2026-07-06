@@ -10,3 +10,5 @@ numpy
 sounddevice
 soundfile
 python-dotenv
+psutil
+comtypes

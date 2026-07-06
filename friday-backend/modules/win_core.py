@@ -7,6 +7,7 @@ import urllib.parse
 import urllib.request
 import re
 import webbrowser
+import comtypes
 from ctypes import cast, POINTER
 from comtypes import CLSCTX_ALL
 from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
@@ -19,6 +20,7 @@ REGISTRY_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "config
 def get_volume_interface():
     """Helper to activate and retrieve the pycaw volume control interface."""
     try:
+        comtypes.CoInitialize()
         devices = AudioUtilities.GetSpeakers()
         return devices.EndpointVolume
     except Exception as e:
@@ -81,8 +83,17 @@ def launch_app(app_key: str) -> str:
     app_command = registry.get(app_key.lower(), app_key)
 
     try:
-        # Check if it looks like a simple protocol, file path, or name (no spaces)
-        if " " not in app_command:
+        # Check if it looks like a web URL or explorer link to a URL
+        if app_command.startswith("http://") or app_command.startswith("https://"):
+            webbrowser.open(app_command)
+            logger.info(f"Launched web URL via webbrowser: {app_command}")
+            return f"Successfully opened {app_key} in web browser."
+        elif app_command.lower().startswith("explorer.exe http://") or app_command.lower().startswith("explorer.exe https://"):
+            url = app_command.split(" ", 1)[1]
+            webbrowser.open(url)
+            logger.info(f"Launched URL via webbrowser: {url}")
+            return f"Successfully opened {app_key} in web browser."
+        elif " " not in app_command:
             # os.startfile opens files, executables, URLs, and protocol links (e.g., whatsapp:)
             os.startfile(app_command)
             logger.info(f"Launched application via startfile: {app_command}")
@@ -150,15 +161,17 @@ def play_media(query: str, source: str = "youtube") -> str:
             req = urllib.request.Request(
                 search_url, 
                 headers={
-                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                    'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1',
                     'Accept-Language': 'en-US,en;q=0.9'
                 }
             )
-            with urllib.request.urlopen(req, timeout=5) as response:
+            with urllib.request.urlopen(req, timeout=6) as response:
                 html = response.read().decode('utf-8', errors='ignore')
                 
-            # Find video IDs in search results
-            video_ids = re.findall(r'"videoId":"([a-zA-Z0-9_-]{11})"', html)
+            # Find video IDs across mobile and desktop response structures
+            video_ids = re.findall(r'/watch\?v=([a-zA-Z0-9_-]{11})', html)
+            if not video_ids:
+                video_ids = re.findall(r'"videoId":"([a-zA-Z0-9_-]{11})"', html)
             if not video_ids:
                 video_ids = re.findall(r'watch\?v=([a-zA-Z0-9_-]{11})', html)
                 

@@ -6,7 +6,8 @@ import socketio
 import threading
 import time
 import winsound
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
+from fastapi.responses import HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
@@ -34,6 +35,41 @@ app.add_middleware(
 # Initialize Socket.io AsyncServer
 sio = socketio.AsyncServer(async_mode='asgi', cors_allowed_origins='*')
 socket_app = socketio.ASGIApp(sio, app)
+
+@app.get("/", response_class=HTMLResponse)
+async def root():
+    """Root landing page explaining that the API is running and directing to the dashboard."""
+    return """
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <title>F.R.I.D.A.Y. Core Backend Online</title>
+        <style>
+            body { background: #020617; color: #22d3ee; font-family: 'Courier New', Courier, monospace; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; text-align: center; }
+            .panel { border: 1px solid rgba(34, 211, 238, 0.4); background: rgba(8, 51, 68, 0.3); padding: 40px 60px; border-radius: 12px; box-shadow: 0 0 30px rgba(34, 211, 238, 0.15); max-width: 500px; }
+            h1 { color: #fff; font-size: 24px; letter-spacing: 2px; margin-bottom: 10px; text-shadow: 0 0 10px rgba(34, 211, 238, 0.8); }
+            p { font-size: 14px; color: #a5f3fc; line-height: 1.6; margin: 15px 0; }
+            .status { display: inline-block; background: rgba(16, 185, 129, 0.2); border: 1px solid #10b981; color: #34d399; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; margin-bottom: 20px; }
+            .btn { display: inline-block; background: linear-gradient(135deg, #22d3ee, #06b6d4); color: #000; font-weight: 800; text-decoration: none; padding: 12px 28px; border-radius: 8px; margin-top: 20px; transition: all 0.2s; box-shadow: 0 0 15px rgba(34, 211, 238, 0.5); font-size: 14px; letter-spacing: 1px; }
+            .btn:hover { background: #fff; box-shadow: 0 0 25px rgba(255, 255, 255, 0.8); transform: scale(1.05); }
+        </style>
+    </head>
+    <body>
+        <div class="panel">
+            <div class="status">● NEURAL KERNEL ONLINE</div>
+            <h1>F.R.I.D.A.Y. BACKEND</h1>
+            <p>The FastAPI backend and real-time Socket.IO communication pipeline are active and listening on port 8000.</p>
+            <p>To access the Holographic Voice Overlay and interactive system controls, please launch the frontend dashboard:</p>
+            <a class="btn" href="http://localhost:3000">OPEN DASHBOARD (PORT 3000)</a>
+        </div>
+    </body>
+    </html>
+    """
+
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon():
+    return Response(content=b"", media_type="image/x-icon")
 
 # Global references
 main_loop = None
@@ -232,6 +268,7 @@ async def text_command(sid, data):
         
     await sio.emit('status_update', {'status': 'ready', 'message': 'F.R.I.D.A.Y. is ready.'}, to=sid)
     await sio.emit('agent_reply', {'text': reply, 'audio': audio_base64}, to=sid)
+    asyncio.create_task(pause_mic_during_web_playback(len(reply)))
 
 @sio.event
 async def audio_command(sid, data):
@@ -286,6 +323,7 @@ async def audio_command(sid, data):
         
     await sio.emit('status_update', {'status': 'ready', 'message': 'F.R.I.D.A.Y. is ready.'}, to=sid)
     await sio.emit('agent_reply', {'text': reply, 'audio': audio_base64}, to=sid)
+    asyncio.create_task(pause_mic_during_web_playback(len(reply)))
 
 @sio.event
 async def set_volume(sid, data):
@@ -302,6 +340,14 @@ async def launch_app(sid, data):
     if app_key:
         result = win_core.launch_app(app_key)
         logger.info(f"Direct App Launch: {result}")
+
+async def pause_mic_during_web_playback(text_length: int):
+    """Pauses local mic recording while the web browser is playing back Friday's audio reply."""
+    global is_friday_speaking
+    is_friday_speaking = True
+    est_duration = max(2.0, min(15.0, text_length * 0.08))
+    await asyncio.sleep(est_duration)
+    is_friday_speaking = False
 
 async def telemetry_emitter_loop():
     """Background loop broadcasting host hardware telemetry (CPU, RAM, Swap) every 2.5 seconds."""

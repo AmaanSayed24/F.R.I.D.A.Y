@@ -2,15 +2,18 @@
 
 import { useEffect, useState, useRef } from "react";
 import { io } from "socket.io-client";
+import dynamic from "next/dynamic";
 
 import Terminal from "@/components/Terminal";
 import SystemControls from "@/components/SystemControls";
-import ThreeBackground from "@/components/ThreeBackground";
-import ThreeHoloCore from "@/components/ThreeHoloCore";
-import ThreeHoloGlobe from "@/components/ThreeHoloGlobe";
-import ThreeWaveform from "@/components/ThreeWaveform";
-import ThreeDataMatrix from "@/components/ThreeDataMatrix";
 import soundFX from "@/utils/SoundEffects";
+
+// Dynamically import Three.js WebGL components with ssr: false to prevent Next.js server hangs and blank screen hydration crashes
+const ThreeBackground = dynamic(() => import("@/components/ThreeBackground"), { ssr: false });
+const ThreeHoloCore = dynamic(() => import("@/components/ThreeHoloCore"), { ssr: false });
+const ThreeHoloGlobe = dynamic(() => import("@/components/ThreeHoloGlobe"), { ssr: false });
+const ThreeWaveform = dynamic(() => import("@/components/ThreeWaveform"), { ssr: false });
+const ThreeDataMatrix = dynamic(() => import("@/components/ThreeDataMatrix"), { ssr: false });
 
 export default function Home() {
   const [socket, setSocket] = useState(null);
