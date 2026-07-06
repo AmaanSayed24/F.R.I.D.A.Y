@@ -4,15 +4,19 @@ import { useEffect, useState, useRef } from "react";
 import { io } from "socket.io-client";
 
 import Terminal from "@/components/Terminal";
-import Waveform from "@/components/Waveform";
-import HoloCircle from "@/components/HoloCircle";
-import HoloGlobe from "@/components/HoloGlobe";
+import SystemControls from "@/components/SystemControls";
+import ThreeBackground from "@/components/ThreeBackground";
+import ThreeHoloCore from "@/components/ThreeHoloCore";
+import ThreeHoloGlobe from "@/components/ThreeHoloGlobe";
+import ThreeWaveform from "@/components/ThreeWaveform";
+import ThreeDataMatrix from "@/components/ThreeDataMatrix";
+import soundFX from "@/utils/SoundEffects";
 
 export default function Home() {
   const [socket, setSocket] = useState(null);
   
   // Navigation State
-  const [activeTab, setActiveTab] = useState("DASHBOARD"); // DASHBOARD, SYSTEM, INTERFACE, LOGS
+  const [activeTab, setActiveTab] = useState("DASHBOARD"); // DASHBOARD, SYSTEM, DATABASE, NETWORK, LOGS
   
   // System State
   const [status, setStatus] = useState("ready"); // ready, listening, processing, speaking, error
@@ -51,6 +55,11 @@ export default function Home() {
   // Helper to append lines to the terminal console
   const appendLog = (message) => {
     setLogs((prev) => [...prev, `[${new Date().toLocaleTimeString()}] ${message}`]);
+  };
+
+  const handleTabChange = (tab) => {
+    soundFX.playClick();
+    setActiveTab(tab);
   };
 
   useEffect(() => {
@@ -95,18 +104,25 @@ export default function Home() {
     newSocket.on("connect", () => {
       appendLog("Secure socket pipeline established.");
       setStatus("ready");
+      soundFX.playLaunch();
     });
 
     newSocket.on("disconnect", () => {
       appendLog("Warning: Server connection closed.");
       setStatus("error");
       setStatusMsg("Connection Offline");
+      soundFX.playStateChange("error");
     });
 
     newSocket.on("status_update", (data) => {
-      if (data.status) setStatus(data.status);
-      if (data.message) setStatusMsg(data.message);
-      if (data.message) setSubtitle(data.message);
+      if (data.status) {
+        setStatus(data.status);
+        soundFX.playStateChange(data.status);
+      }
+      if (data.message) {
+        setStatusMsg(data.message);
+        setSubtitle(data.message);
+      }
       appendLog(`Core Status: ${data.message}`);
     });
 
@@ -133,6 +149,7 @@ export default function Home() {
         } else {
           setStatus("ready");
           setStatusMsg("F.R.I.D.A.Y. is ready.");
+          soundFX.playStateChange("ready");
         }
       }
     });
@@ -165,10 +182,12 @@ export default function Home() {
       const audioUrl = `data:audio/mp3;base64,${base64Data}`;
       const audio = new Audio(audioUrl);
       setStatus("speaking");
+      soundFX.playStateChange("speaking");
       
       audio.onended = () => {
         setStatus("ready");
         setStatusMsg("F.R.I.D.A.Y. is ready.");
+        soundFX.playStateChange("ready");
       };
       audio.onerror = () => {
         setStatus("ready");
@@ -189,10 +208,12 @@ export default function Home() {
   const startRecording = async () => {
     if (isRecording || status === "listening" || status === "processing") return;
     
+    soundFX.playClick();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      appendLog("CRITICAL: Microphone API is blocked on this origin! Mobile browsers require HTTPS or localhost. To bypass on Android Chrome, visit chrome://flags/#unsafely-treat-insecure-origin-as-secure and add this IP:port address to the Allowed list.");
+      appendLog("CRITICAL: Microphone API is blocked on this origin! Mobile browsers require HTTPS or localhost.");
       setStatus("error");
       setStatusMsg("Mic Blocked (Need HTTPS)");
+      soundFX.playStateChange("error");
       return;
     }
 
@@ -223,9 +244,11 @@ export default function Home() {
       setStatus("listening");
       setStatusMsg("Listening to query...");
       setSubtitle("Recording voice command pattern...");
+      soundFX.playStateChange("listening");
     } catch (err) {
       appendLog(`Mic Auth Error: ${err.message}`);
       setStatus("error");
+      soundFX.playStateChange("error");
     }
   };
 
@@ -234,6 +257,7 @@ export default function Home() {
     setIsRecording(false);
     setStatus("processing");
     setStatusMsg("Transcribing query...");
+    soundFX.playStateChange("processing");
 
     const sampleRate = audioContextRef.current ? audioContextRef.current.sampleRate : 16000;
     if (processorRef.current) processorRef.current.disconnect();
@@ -249,6 +273,7 @@ export default function Home() {
       socket.emit("audio_command", { audio: wavBlob });
     } else {
       setStatus("error");
+      soundFX.playStateChange("error");
     }
   };
 
@@ -304,81 +329,86 @@ export default function Home() {
   };
 
   const handleLaunchApp = (appKey) => {
+    soundFX.playLaunch();
     appendLog(`Requesting launcher for: "${appKey}"`);
     if (socket && socket.connected) {
       socket.emit("launch_app", { app_key: appKey });
     }
   };
 
-  const handleSendTextCommand = (e) => {
-    e.preventDefault();
-    if (!customCommand.trim()) return;
-    appendLog(`Text Override dispatched: "${customCommand}"`);
+  const handleSendTextCommand = (text) => {
+    if (!text.trim()) return;
+    soundFX.playClick();
+    appendLog(`Text Override dispatched: "${text}"`);
     if (socket && socket.connected) {
-      socket.emit("text_command", { text: customCommand });
+      socket.emit("text_command", { text });
     }
-    setCustomCommand("");
-  };
-
-  const handleLaunchCustom = (e) => {
-    e.preventDefault();
-    if (!customApp.trim()) return;
-    handleLaunchApp(customApp.trim());
-    setCustomApp("");
   };
 
   // Radial calculation for the Circular overview percentage dial
   const averageUsage = Math.round((telemetry.cpu + telemetry.ram) / 2);
-  const strokeDashoffset = 251.2 - (251.2 * (100 - averageUsage)) / 100;
 
   return (
-    <main className="min-h-screen bg-black text-cyan-400 font-mono p-4 flex flex-col items-center justify-between overflow-x-hidden selection:bg-cyan-500/30 selection:text-white">
+    <main className="min-h-screen bg-black text-cyan-400 font-mono p-4 md:p-6 flex flex-col items-center justify-between overflow-x-hidden relative selection:bg-cyan-500/30 selection:text-white">
       
+      {/* 3D WebGL Ambient Cyber Background */}
+      <ThreeBackground />
+
       {/* HUD HEADER PANEL */}
-      <header className="w-full max-w-7xl flex items-center justify-between border-b border-cyan-500/20 pb-2 mb-6">
+      <header className="w-full max-w-7xl flex items-center justify-between border-b border-cyan-500/30 pb-4 mb-6 z-10 glass-panel px-6 py-3 rounded-xl hud-corner shadow-lg">
         {/* Left header log info */}
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-full border border-cyan-500/30 flex items-center justify-center bg-cyan-950/10">
-            <span className="text-sm font-black animate-pulse">A</span>
+        <div className="flex items-center gap-4">
+          <div className="w-10 h-10 rounded-xl border border-cyan-400/50 flex items-center justify-center bg-cyan-950/40 shadow-[0_0_15px_rgba(34,211,238,0.4)]">
+            <span className="text-lg font-black text-white animate-pulse">⚡</span>
           </div>
           <div>
-            <h1 className="text-lg font-black tracking-[0.2em] text-white">FRIDAY</h1>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              <span className={`w-1.5 h-1.5 rounded-full ${status === "error" ? "bg-red-500 animate-pulse" : "bg-emerald-500 animate-pulse"}`} />
-              <span className="text-[8px] text-cyan-600 font-bold uppercase tracking-widest">
-                {status === "error" ? "OFFLINE" : "ONLINE"}
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl font-black tracking-[0.25em] text-white drop-shadow-[0_0_10px_rgba(34,211,238,0.8)]">
+                FRIDAY
+              </h1>
+              <span className="text-[9px] bg-cyan-950 border border-cyan-500/40 px-1.5 py-0.5 rounded text-cyan-300 font-bold">
+                OS v9.5
+              </span>
+            </div>
+            <div className="flex items-center gap-2 mt-1">
+              <span className={`w-2 h-2 rounded-full shadow-[0_0_8px_currentColor] ${status === "error" ? "bg-red-500 text-red-500 animate-pulse" : "bg-emerald-400 text-emerald-400 animate-pulse"}`} />
+              <span className="text-[9px] text-cyan-300 font-bold uppercase tracking-widest">
+                {status === "error" ? "SYSTEM OFFLINE" : "NEURAL KERNEL ONLINE"}
               </span>
             </div>
           </div>
         </div>
 
         {/* Center navigation tabs */}
-        <nav className="hidden md:flex items-center gap-8 text-xs font-semibold tracking-widest text-cyan-600">
+        <nav className="hidden md:flex items-center gap-3 text-xs font-bold tracking-widest text-cyan-500">
           {["DASHBOARD", "SYSTEM", "DATABASE", "NETWORK", "LOGS"].map((tab) => (
             <button
               key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`hover:text-cyan-300 transition-all pb-1.5 relative ${
-                activeTab === tab ? "text-cyan-400 font-bold" : ""
+              onClick={() => handleTabChange(tab)}
+              className={`px-4 py-2 rounded-lg transition-all cursor-pointer relative ${
+                activeTab === tab
+                  ? "text-white bg-cyan-500/20 border border-cyan-400 shadow-[0_0_15px_rgba(34,211,238,0.4)]"
+                  : "hover:text-cyan-300 hover:bg-cyan-950/30 border border-transparent"
               }`}
             >
               {tab}
-              {activeTab === tab && (
-                <span className="absolute bottom-0 left-0 w-full h-[2px] bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.8)]" />
-              )}
             </button>
           ))}
         </nav>
 
         {/* Right header clock */}
-        <div className="text-right">
-          <span className="text-sm font-bold text-white tracking-widest block">{timeStr}</span>
-          <span className="text-[9px] text-cyan-600 block mt-0.5 tracking-wider uppercase">{dateStr}</span>
+        <div className="text-right border-l border-cyan-500/20 pl-6">
+          <span className="text-base font-black text-white tracking-widest block drop-shadow-[0_0_8px_rgba(255,255,255,0.5)]">
+            {timeStr}
+          </span>
+          <span className="text-[10px] text-cyan-400 block mt-0.5 tracking-widest uppercase font-bold">
+            {dateStr}
+          </span>
         </div>
       </header>
 
       {/* MAIN HUD CONTENT PANEL */}
-      <div className="w-full max-w-7xl flex-1 flex flex-col">
+      <div className="w-full max-w-7xl flex-1 flex flex-col z-10">
         {activeTab === "DASHBOARD" && (
           <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-stretch">
             
@@ -386,68 +416,73 @@ export default function Home() {
             <section className="md:col-span-3 flex flex-col gap-6 justify-between">
               
               {/* Box 1: System Overview Radial Dial */}
-              <div className="border border-cyan-500/20 bg-cyan-950/5 p-4 rounded flex flex-col justify-between h-[190px]">
-                <span className="text-[9px] text-cyan-600 tracking-widest font-bold uppercase">SYSTEM OVERVIEW</span>
-                <div className="flex items-center justify-between mt-2">
-                  <div className="relative w-20 h-20 flex items-center justify-center">
+              <div className="glass-panel hud-corner p-5 rounded-xl flex flex-col justify-between h-[210px]">
+                <span className="text-[10px] text-cyan-300 tracking-[0.2em] font-extrabold uppercase border-b border-cyan-500/20 pb-1.5 flex justify-between items-center">
+                  <span>SYSTEM OVERVIEW</span>
+                  <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+                </span>
+                <div className="flex items-center justify-between mt-3">
+                  <div className="relative w-22 h-22 flex items-center justify-center">
                     <svg className="w-full h-full transform -rotate-90">
-                      <circle cx="40" cy="40" r="36" className="stroke-cyan-950 fill-none" strokeWidth="3" />
+                      <circle cx="44" cy="44" r="38" className="stroke-cyan-950 fill-none" strokeWidth="4" />
                       <circle
-                        cx="40"
-                        cy="40"
-                        r="36"
-                        className="stroke-cyan-400 fill-none transition-all duration-500"
-                        strokeWidth="3.5"
-                        strokeDasharray="226.2"
-                        strokeDashoffset={226.2 - (226.2 * (100 - averageUsage)) / 100}
+                        cx="44"
+                        cy="44"
+                        r="38"
+                        className="stroke-cyan-400 fill-none transition-all duration-700"
+                        strokeWidth="4.5"
+                        strokeDasharray="238.7"
+                        strokeDashoffset={238.7 - (238.7 * (100 - averageUsage)) / 100}
                         strokeLinecap="round"
                       />
                     </svg>
                     <div className="absolute flex flex-col items-center justify-center font-mono">
-                      <span className="text-sm font-black text-white">{100 - averageUsage}%</span>
-                      <span className="text-[6px] text-cyan-500 uppercase tracking-widest">OPTIMAL</span>
+                      <span className="text-base font-black text-white drop-shadow-[0_0_6px_rgba(34,211,238,0.8)]">{100 - averageUsage}%</span>
+                      <span className="text-[7px] text-cyan-400 font-bold uppercase tracking-widest">OPTIMAL</span>
                     </div>
                   </div>
                   
                   {/* Telemetry text info */}
-                  <div className="flex-1 ml-4 space-y-2 text-[10px]">
-                    <div className="flex justify-between border-b border-cyan-950/20 pb-0.5">
-                      <span className="text-cyan-600">CPU LOAD</span>
-                      <span className="text-white font-bold">{telemetry.cpu}%</span>
+                  <div className="flex-1 ml-4 space-y-2.5 text-xs font-mono">
+                    <div className="flex justify-between border-b border-cyan-950/40 pb-1">
+                      <span className="text-cyan-400 font-semibold">CPU</span>
+                      <span className="text-white font-black">{telemetry.cpu}%</span>
                     </div>
-                    <div className="flex justify-between border-b border-cyan-950/20 pb-0.5">
-                      <span className="text-cyan-600">RAM LOAD</span>
-                      <span className="text-white font-bold">{telemetry.ram}%</span>
+                    <div className="flex justify-between border-b border-cyan-950/40 pb-1">
+                      <span className="text-cyan-400 font-semibold">RAM</span>
+                      <span className="text-white font-black">{telemetry.ram}%</span>
                     </div>
-                    <div className="flex justify-between border-b border-cyan-950/20 pb-0.5">
-                      <span className="text-cyan-600">SWAP DISK</span>
-                      <span className="text-white font-bold">{telemetry.swap}%</span>
+                    <div className="flex justify-between border-b border-cyan-950/40 pb-1">
+                      <span className="text-cyan-400 font-semibold">SWAP</span>
+                      <span className="text-white font-black">{telemetry.swap}%</span>
                     </div>
                   </div>
                 </div>
-                <div className="text-[9px] text-emerald-400 font-bold border-t border-cyan-500/10 pt-2 flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  ALL SYSTEMS OPERATIONAL
+                <div className="text-[10px] text-emerald-400 font-extrabold border-t border-cyan-500/20 pt-2.5 flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)] animate-pulse" />
+                  <span>ALL SYSTEMS OPERATIONAL</span>
                 </div>
               </div>
 
               {/* Box 2: Core Modules */}
-              <div className="border border-cyan-500/20 bg-cyan-950/5 p-4 rounded flex flex-col h-[260px] justify-between">
-                <span className="text-[9px] text-cyan-600 tracking-widest font-bold uppercase mb-2 block">CORE MODULES</span>
-                <div className="space-y-2 text-[9px] flex-1 overflow-y-auto">
+              <div className="glass-panel hud-corner p-5 rounded-xl flex flex-col h-[270px] justify-between">
+                <span className="text-[10px] text-cyan-300 tracking-[0.2em] font-extrabold uppercase border-b border-cyan-500/20 pb-1.5 block">
+                  NEURAL MODULES
+                </span>
+                <div className="space-y-2.5 text-[10px] flex-1 overflow-y-auto mt-2 pr-1">
                   {[
                     "VOICE RECOGNITION",
-                    "HOLOGRAPHIC INTERFACE",
-                    "MOTION ENGINE",
-                    "DATA SYNTHESIS",
+                    "3D WEBGL ENGINE",
+                    "NEURAL SYNTHESIS",
+                    "DATA MATRIX VAULT",
                     "OPTICAL SENSORS",
                     "POWER MANAGEMENT",
                     "THREAT DETECTION",
                   ].map((module) => (
-                    <div key={module} className="flex items-center justify-between py-1 border-b border-cyan-950/15">
-                      <span className="text-cyan-500 tracking-wider">&bull; {module}</span>
-                      <span className="text-emerald-400 font-bold flex items-center gap-1">
-                        <span className="w-1 h-1 rounded-full bg-emerald-400 animate-pulse" />
+                    <div key={module} className="flex items-center justify-between py-1 border-b border-cyan-950/30">
+                      <span className="text-cyan-300 font-semibold tracking-wider">&bull; {module}</span>
+                      <span className="text-emerald-400 font-bold flex items-center gap-1.5 bg-emerald-950/30 px-1.5 py-0.5 rounded border border-emerald-500/30">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                         ONLINE
                       </span>
                     </div>
@@ -455,33 +490,35 @@ export default function Home() {
                 </div>
               </div>
 
-              {/* Box 3: Network Status &Globe */}
-              <div className="border border-cyan-500/20 bg-cyan-950/5 p-4 rounded flex flex-col justify-between h-[210px]">
-                <span className="text-[9px] text-cyan-600 tracking-widest font-bold uppercase">NETWORK GLOBE</span>
-                <div className="flex items-center justify-between">
-                  <div className="w-24 h-24 relative overflow-hidden">
-                    <HoloGlobe />
+              {/* Box 3: Network Status & 3D Globe */}
+              <div className="glass-panel hud-corner p-5 rounded-xl flex flex-col justify-between h-[220px]">
+                <span className="text-[10px] text-cyan-300 tracking-[0.2em] font-extrabold uppercase border-b border-cyan-500/20 pb-1.5 block">
+                  GLOBAL NETWORK UPLINK
+                </span>
+                <div className="flex items-center justify-between mt-2">
+                  <div className="w-28 h-28 relative overflow-hidden flex items-center justify-center">
+                    <ThreeHoloGlobe />
                   </div>
-                  <div className="flex-1 ml-4 space-y-1.5 text-[8px] font-mono">
-                    <div className="flex justify-between border-b border-cyan-950/20">
-                      <span className="text-cyan-600">CONNECT</span>
+                  <div className="flex-1 ml-4 space-y-1.5 text-[10px] font-mono">
+                    <div className="flex justify-between border-b border-cyan-950/30 pb-0.5">
+                      <span className="text-cyan-400">CONNECT</span>
                       <span className="text-emerald-400 font-bold">SECURED</span>
                     </div>
-                    <div className="flex justify-between border-b border-cyan-950/20">
-                      <span className="text-cyan-600">UPLINK</span>
-                      <span className="text-white">1.2 TB/s</span>
+                    <div className="flex justify-between border-b border-cyan-950/30 pb-0.5">
+                      <span className="text-cyan-400">UPLINK</span>
+                      <span className="text-white font-bold">1.8 TB/s</span>
                     </div>
-                    <div className="flex justify-between border-b border-cyan-950/20">
-                      <span className="text-cyan-600">DOWNLINK</span>
-                      <span className="text-white">1.4 TB/s</span>
+                    <div className="flex justify-between border-b border-cyan-950/30 pb-0.5">
+                      <span className="text-cyan-400">DOWNLINK</span>
+                      <span className="text-white font-bold">2.4 TB/s</span>
                     </div>
-                    <div className="flex justify-between border-b border-cyan-950/20">
-                      <span className="text-cyan-600">LATENCY</span>
-                      <span className="text-white">12ms</span>
+                    <div className="flex justify-between border-b border-cyan-950/30 pb-0.5">
+                      <span className="text-cyan-400">LATENCY</span>
+                      <span className="text-white font-bold">8ms</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-cyan-600">FIREWALL</span>
-                      <span className="text-emerald-400">ACTIVE</span>
+                      <span className="text-cyan-400">FIREWALL</span>
+                      <span className="text-emerald-400 font-bold">QUANTUM</span>
                     </div>
                   </div>
                 </div>
@@ -490,29 +527,39 @@ export default function Home() {
             </section>
 
             {/* ================= CENTER COLUMN ================= */}
-            <section className="md:col-span-6 flex flex-col justify-between gap-6 border-x border-cyan-500/10 px-4">
+            <section className="md:col-span-6 flex flex-col justify-between gap-6 px-2">
               
-              {/* Inner Circle Concentric Rings */}
-              <div className="flex-1 flex items-center justify-center relative min-h-[320px]">
-                <HoloCircle status={status} />
+              {/* Central 3D WebGL Hologram Core */}
+              <div className="flex-1 flex items-center justify-center relative min-h-[360px] glass-panel hud-corner rounded-2xl p-4 shadow-2xl">
+                <ThreeHoloCore status={status} />
               </div>
 
               {/* Bottom voice command and wave bar */}
-              <div className="border border-cyan-500/20 bg-cyan-950/5 p-4 rounded flex flex-col gap-2">
-                <span className="text-[9px] text-cyan-600 tracking-widest font-bold uppercase">VOICE INTERACTIVE BRIDGE</span>
+              <div className="glass-panel hud-corner p-5 rounded-xl flex flex-col gap-3">
+                <div className="flex items-center justify-between border-b border-cyan-500/20 pb-1.5">
+                  <span className="text-[10px] text-cyan-300 tracking-[0.2em] font-extrabold uppercase flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+                    VOICE INTERACTIVE BRIDGE
+                  </span>
+                  <span className="text-[10px] text-cyan-400 font-mono">
+                    STATUS: <span className="text-white font-bold uppercase">{status}</span>
+                  </span>
+                </div>
                 
                 {/* Voice waveform + mic button */}
-                <div className="flex items-center justify-between gap-4 border border-cyan-500/10 p-2 rounded bg-black/60 relative">
-                  <div className="flex-1 flex flex-col justify-center min-h-[50px] pl-2">
-                    <span className="text-[8px] text-cyan-600 font-bold uppercase tracking-widest block">Core Transcription Speech Output</span>
-                    <p className="text-xs text-white mt-1 italic break-words leading-relaxed font-sans pr-2">
+                <div className="flex items-center justify-between gap-4 border border-cyan-500/30 p-3 rounded-xl bg-black/60 relative overflow-hidden shadow-inner">
+                  <div className="flex-1 flex flex-col justify-center min-h-[60px] pl-3 z-10">
+                    <span className="text-[9px] text-cyan-400 font-bold uppercase tracking-widest block">
+                      NEURAL AUDIO TRANSCRIPTION
+                    </span>
+                    <p className="text-sm text-white mt-1 font-bold tracking-wide italic break-words leading-relaxed drop-shadow-[0_0_8px_rgba(255,255,255,0.4)]">
                       &ldquo;{subtitle}&rdquo;
                     </p>
                   </div>
 
-                  {/* Horizontal wave line */}
-                  <div className="absolute inset-0 pointer-events-none opacity-45">
-                    <Waveform status={status} />
+                  {/* 3D WebGL Waveform Visualizer */}
+                  <div className="absolute inset-0 pointer-events-none opacity-65 flex items-center justify-center">
+                    <ThreeWaveform status={status} />
                   </div>
 
                   {/* Microphone glowing button */}
@@ -522,19 +569,19 @@ export default function Home() {
                     onMouseLeave={stopRecording}
                     onTouchStart={(e) => { e.preventDefault(); startRecording(); }}
                     onTouchEnd={(e) => { e.preventDefault(); stopRecording(); }}
-                    className={`w-12 h-12 rounded-full border flex items-center justify-center transition-all z-10 select-none relative ${
+                    className={`w-14 h-14 rounded-full border-2 flex items-center justify-center transition-all z-10 select-none relative cursor-pointer ${
                       isRecording
-                        ? "bg-emerald-500/20 border-emerald-400 shadow-[0_0_15px_rgba(52,211,153,0.5)] scale-95"
-                        : "bg-cyan-950/30 border-cyan-500/30 hover:border-cyan-300 hover:scale-105 active:scale-95"
+                        ? "bg-emerald-500/30 border-emerald-400 shadow-[0_0_25px_rgba(52,211,153,0.8)] scale-95 animate-pulse"
+                        : "bg-cyan-950/60 border-cyan-400/60 hover:border-white hover:scale-105 active:scale-95 shadow-[0_0_15px_rgba(34,211,238,0.3)]"
                     }`}
                   >
-                    <span className="text-lg">{isRecording ? "🛑" : "🎙️"}</span>
+                    <span className="text-2xl">{isRecording ? "🛑" : "🎙️"}</span>
                   </button>
                 </div>
               </div>
 
               {/* Quick Launch Actions buttons */}
-              <div className="grid grid-cols-6 gap-2">
+              <div className="grid grid-cols-6 gap-2.5">
                 {[
                   { name: "HOLOGRAM", icon: "🌌", key: "paint" },
                   { name: "DATABASE", icon: "💾", key: "chrome" },
@@ -546,10 +593,10 @@ export default function Home() {
                   <button
                     key={action.name}
                     onClick={() => handleLaunchApp(action.key)}
-                    className="flex flex-col items-center justify-center p-2 border border-cyan-500/10 hover:border-cyan-400 hover:text-white rounded bg-cyan-950/5 hover:bg-cyan-900/25 active:scale-95 transition-all text-center"
+                    className="flex flex-col items-center justify-center p-3 border border-cyan-500/30 hover:border-cyan-300 hover:text-white rounded-xl bg-cyan-950/25 hover:bg-cyan-500/20 active:scale-95 transition-all text-center shadow-[0_0_10px_rgba(6,182,212,0.1)] hover:shadow-[0_0_15px_rgba(34,211,238,0.4)] cursor-pointer group"
                   >
-                    <span className="text-sm mb-1">{action.icon}</span>
-                    <span className="text-[7px] text-cyan-500/80 font-bold uppercase tracking-wider block">{action.name}</span>
+                    <span className="text-base mb-1.5 group-hover:scale-110 transition-transform">{action.icon}</span>
+                    <span className="text-[8px] text-cyan-300 font-extrabold uppercase tracking-wider block">{action.name}</span>
                   </button>
                 ))}
               </div>
@@ -560,21 +607,25 @@ export default function Home() {
             <section className="md:col-span-3 flex flex-col gap-6 justify-between">
               
               {/* Box 1: Upcoming Schedule timeline */}
-              <div className="border border-cyan-500/20 bg-cyan-950/5 p-4 rounded flex flex-col h-[220px] justify-between">
-                <span className="text-[9px] text-cyan-600 tracking-widest font-bold uppercase mb-2 block">UPCOMING SCHEDULE</span>
-                <div className="space-y-2.5 text-[8px] overflow-y-auto pr-1 flex-1 leading-normal">
+              <div className="glass-panel hud-corner p-5 rounded-xl flex flex-col h-[230px] justify-between">
+                <span className="text-[10px] text-cyan-300 tracking-[0.2em] font-extrabold uppercase border-b border-cyan-500/20 pb-1.5 block">
+                  MISSION SCHEDULE
+                </span>
+                <div className="space-y-3 text-xs overflow-y-auto pr-1 flex-1 mt-2 leading-normal">
                   {[
-                    { time: "22:30", task: "SYSTEM MAINTENANCE", desc: "Routine Checkup" },
-                    { time: "23:15", task: "HOLOGRAM CALIBRATION", desc: "3D Matrix Sync" },
-                    { time: "00:00", task: "DATABASE BACKUP", desc: "Automatic Backup" },
+                    { time: "22:30", task: "SYSTEM MAINTENANCE", desc: "Routine Neural Checkup" },
+                    { time: "23:15", task: "HOLOGRAM CALIBRATION", desc: "3D Matrix WebGL Sync" },
+                    { time: "00:00", task: "DATABASE BACKUP", desc: "Quantum Vault Archive" },
                     { time: "01:30", task: "SECURITY SCAN", desc: "Deep Threat Analysis" },
-                    { time: "02:45", task: "NETWORK OPTIMIZATION", desc: "Bandwidth Allocation" },
+                    { time: "02:45", task: "NETWORK OPTIMIZATION", desc: "Uplink Bandwidth Boost" },
                   ].map((item) => (
-                    <div key={item.time} className="flex gap-2.5 border-b border-cyan-950/15 pb-1.5 last:border-0 last:pb-0">
-                      <span className="text-white font-bold">{item.time}</span>
+                    <div key={item.time} className="flex gap-3 border-b border-cyan-950/30 pb-2 last:border-0 last:pb-0">
+                      <span className="text-white font-black bg-cyan-950/80 px-2 py-0.5 rounded border border-cyan-500/30 h-fit text-[10px]">
+                        {item.time}
+                      </span>
                       <div className="flex-1">
-                        <span className="text-cyan-400 font-semibold block tracking-wider">{item.task}</span>
-                        <span className="text-cyan-700 block mt-0.5">{item.desc}</span>
+                        <span className="text-cyan-300 font-bold block tracking-wider text-[11px]">{item.task}</span>
+                        <span className="text-cyan-500/80 block mt-0.5 text-[10px]">{item.desc}</span>
                       </div>
                     </div>
                   ))}
@@ -582,24 +633,26 @@ export default function Home() {
               </div>
 
               {/* Box 2: System Diagnostics progress bars */}
-              <div className="border border-cyan-500/20 bg-cyan-950/5 p-4 rounded flex flex-col h-[220px] justify-between">
-                <span className="text-[9px] text-cyan-600 tracking-widest font-bold uppercase mb-2 block">SYSTEM DIAGNOSTICS</span>
-                <div className="space-y-2 text-[8px] flex-1 flex flex-col justify-around">
+              <div className="glass-panel hud-corner p-5 rounded-xl flex flex-col h-[230px] justify-between">
+                <span className="text-[10px] text-cyan-300 tracking-[0.2em] font-extrabold uppercase border-b border-cyan-500/20 pb-1.5 block">
+                  NEURAL DIAGNOSTICS
+                </span>
+                <div className="space-y-2.5 text-[10px] flex-1 flex flex-col justify-around mt-2">
                   {[
                     { name: "CPU PERFORMANCE", val: 100 - telemetry.cpu },
-                    { name: "MEMORY PERFORMANCE", val: 100 - telemetry.ram },
-                    { name: "STORAGE HEALTH", val: 100 - telemetry.disk },
-                    { name: "SYSTEM INTEGRITY", val: 91 },
-                    { name: "AI PROCESSING", val: status === "processing" ? 95 : 77 },
+                    { name: "MEMORY HEALTH", val: 100 - telemetry.ram },
+                    { name: "STORAGE VAULT", val: 100 - telemetry.disk },
+                    { name: "QUANTUM INTEGRITY", val: 96 },
+                    { name: "AI PROCESSING", val: status === "processing" ? 98 : 84 },
                   ].map((item) => (
                     <div key={item.name} className="space-y-1">
-                      <div className="flex justify-between font-mono">
-                        <span className="text-cyan-600">{item.name}</span>
-                        <span className="text-white font-bold">{item.val}%</span>
+                      <div className="flex justify-between font-mono font-bold">
+                        <span className="text-cyan-400">{item.name}</span>
+                        <span className="text-white">{item.val}%</span>
                       </div>
-                      <div className="w-full h-1 bg-cyan-950/40 rounded border border-cyan-500/10 overflow-hidden">
+                      <div className="w-full h-1.5 bg-cyan-950/60 rounded-full border border-cyan-500/20 overflow-hidden">
                         <div
-                          className="h-full bg-cyan-400 shadow-[0_0_6px_rgba(34,211,238,0.6)] transition-all duration-500"
+                          className="h-full bg-gradient-to-r from-cyan-500 to-cyan-300 shadow-[0_0_8px_rgba(34,211,238,0.8)] transition-all duration-500 rounded-full"
                           style={{ width: `${item.val}%` }}
                         />
                       </div>
@@ -609,29 +662,31 @@ export default function Home() {
               </div>
 
               {/* Box 3: Weather widget */}
-              <div className="border border-cyan-500/20 bg-cyan-950/5 p-4 rounded flex flex-col justify-between h-[200px]">
-                <span className="text-[9px] text-cyan-600 tracking-widest font-bold uppercase">ENVIRONMENTAL STATUS</span>
+              <div className="glass-panel hud-corner p-5 rounded-xl flex flex-col justify-between h-[210px]">
+                <span className="text-[10px] text-cyan-300 tracking-[0.2em] font-extrabold uppercase border-b border-cyan-500/20 pb-1.5 block">
+                  ENVIRONMENTAL SENSORS
+                </span>
                 
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="text-2xl">🌧️</span>
+                <div className="flex items-center justify-between mt-2">
+                  <div className="flex items-center gap-3">
+                    <span className="text-3xl drop-shadow-[0_0_10px_rgba(34,211,238,0.6)]">🌧️</span>
                     <div>
-                      <span className="text-lg font-bold text-white leading-none">24°C</span>
-                      <span className="text-[8px] text-cyan-600 tracking-wider block mt-0.5">LIGHT RAIN</span>
+                      <span className="text-2xl font-black text-white leading-none">24°C</span>
+                      <span className="text-[9px] text-cyan-400 tracking-wider block mt-1 font-bold">LIGHT RAIN</span>
                     </div>
                   </div>
                   
                   {/* Weather details */}
-                  <div className="text-[8px] space-y-0.5 text-right font-mono">
-                    <div>HUMIDITY: <span className="text-white">78%</span></div>
-                    <div>WIND SPEED: <span className="text-white">12 km/h</span></div>
-                    <div>VISIBILITY: <span className="text-white">8.0 km</span></div>
-                    <div>PRESSURE: <span className="text-white">1012 hPa</span></div>
+                  <div className="text-[10px] space-y-1 text-right font-mono">
+                    <div>HUMIDITY: <span className="text-white font-bold">78%</span></div>
+                    <div>WIND: <span className="text-white font-bold">12 km/h</span></div>
+                    <div>VISIBILITY: <span className="text-white font-bold">8.0 km</span></div>
+                    <div>PRESSURE: <span className="text-white font-bold">1012 hPa</span></div>
                   </div>
                 </div>
 
                 {/* 5 day weather forecast */}
-                <div className="grid grid-cols-5 gap-1 border-t border-cyan-500/10 pt-2 text-[7px] text-center font-mono uppercase">
+                <div className="grid grid-cols-5 gap-1.5 border-t border-cyan-500/20 pt-2.5 mt-2 text-[9px] text-center font-mono uppercase">
                   {[
                     { day: "MON", temp: "28°", icon: "🌧️" },
                     { day: "TUE", temp: "27°", icon: "🌧️" },
@@ -639,10 +694,10 @@ export default function Home() {
                     { day: "THU", temp: "30°", icon: "☀️" },
                     { day: "FRI", temp: "31°", icon: "☀️" },
                   ].map((f) => (
-                    <div key={f.day} className="space-y-0.5">
-                      <span className="text-cyan-600 block font-bold">{f.day}</span>
-                      <span className="block my-0.5">{f.icon}</span>
-                      <span className="text-white block">{f.temp}</span>
+                    <div key={f.day} className="space-y-0.5 bg-cyan-950/30 p-1 rounded border border-cyan-500/10">
+                      <span className="text-cyan-400 block font-bold">{f.day}</span>
+                      <span className="block my-0.5 text-xs">{f.icon}</span>
+                      <span className="text-white block font-black">{f.temp}</span>
                     </div>
                   ))}
                 </div>
@@ -655,92 +710,70 @@ export default function Home() {
 
         {/* SYSTEM MANUAL CONTROLS TAB */}
         {activeTab === "SYSTEM" && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch animate-fade-in">
-            {/* Left: Volume & Apps Launcher override */}
-            <div className="border border-cyan-500/20 bg-cyan-950/5 p-6 rounded flex flex-col gap-6">
-              <div>
-                <h3 className="text-xs font-bold text-white tracking-widest uppercase mb-4 border-b border-cyan-500/15 pb-2">
-                  🔊 Master Volume Mixer Override
-                </h3>
-                <div className="flex items-center gap-4">
-                  <input
-                    type="range"
-                    min="0"
-                    max="100"
-                    value={volume}
-                    onChange={(e) => handleVolumeChange(parseInt(e.target.value))}
-                    className="w-full h-1 bg-cyan-950 rounded cursor-pointer accent-cyan-400 outline-none"
-                  />
-                  <span className="text-sm font-bold text-white font-mono min-w-[35px] text-right">{volume}%</span>
-                </div>
+          <div className="animate-fade-in">
+            <SystemControls
+              volume={volume}
+              onVolumeChange={handleVolumeChange}
+              registeredApps={registeredApps}
+              onLaunchApp={handleLaunchApp}
+              onSendTextCommand={handleSendTextCommand}
+            />
+          </div>
+        )}
+
+        {/* DATABASE TAB PANEL (Interactive 3D Data Matrix) */}
+        {activeTab === "DATABASE" && (
+          <div className="flex-1 flex flex-col glass-panel hud-corner rounded-2xl overflow-hidden shadow-2xl animate-fade-in">
+            <ThreeDataMatrix />
+          </div>
+        )}
+
+        {/* NETWORK TAB PANEL (Expanded 3D Globe & Telemetry) */}
+        {activeTab === "NETWORK" && (
+          <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-6 animate-fade-in">
+            <div className="md:col-span-8 glass-panel hud-corner rounded-2xl p-6 flex flex-col items-center justify-center min-h-[500px] relative">
+              <div className="absolute top-4 left-6 text-xs font-mono font-bold text-white tracking-[0.2em] flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span>GLOBAL SATELLITE UPLINK & SURVEILLANCE MATRIX</span>
               </div>
-
-              <div>
-                <h3 className="text-xs font-bold text-white tracking-widest uppercase mb-4 border-b border-cyan-500/15 pb-2">
-                  🚀 Launch Application Shortcuts
-                </h3>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {Object.keys(registeredApps).map((appKey) => (
-                    <button
-                      key={appKey}
-                      onClick={() => handleLaunchApp(appKey)}
-                      className="font-mono text-[9px] text-cyan-400 border border-cyan-500/30 hover:border-cyan-400 hover:text-white px-3 py-2 rounded transition-all bg-cyan-950/15 hover:bg-cyan-900/20 active:scale-95 text-left capitalize truncate"
-                    >
-                      ⚡ {appKey}
-                    </button>
-                  ))}
-                </div>
-
-                <form onSubmit={handleLaunchCustom} className="mt-4 flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="Enter process identifier (e.g., cmd.exe, calc)..."
-                    value={customApp}
-                    onChange={(e) => setCustomApp(e.target.value)}
-                    className="flex-1 bg-black border border-cyan-500/25 rounded px-3 py-1.5 text-xs text-white placeholder-cyan-900 outline-none focus:border-cyan-400"
-                  />
-                  <button
-                    type="submit"
-                    className="font-mono text-[10px] text-black bg-cyan-400 hover:bg-cyan-300 font-bold px-4 py-1.5 rounded active:scale-95 transition-all"
-                  >
-                    LAUNCH
-                  </button>
-                </form>
+              <div className="w-full h-[450px]">
+                <ThreeHoloGlobe />
               </div>
             </div>
-
-            {/* Right: Manual Shell terminal console overrides */}
-            <div className="border border-cyan-500/20 bg-cyan-950/5 p-6 rounded flex flex-col justify-between">
-              <div>
-                <h3 className="text-xs font-bold text-white tracking-widest uppercase mb-4 border-b border-cyan-500/15 pb-2">
-                  ⌨️ Interface Terminal Override
+            <div className="md:col-span-4 flex flex-col gap-6 justify-between">
+              <div className="glass-panel hud-corner p-5 rounded-xl space-y-4">
+                <h3 className="text-xs font-bold text-white tracking-widest uppercase border-b border-cyan-500/20 pb-2">
+                  📡 ACTIVE NODES (18)
                 </h3>
-                <p className="text-[10px] text-cyan-600 mb-4 leading-normal">
-                  Send direct administrative or query triggers to F.R.I.D.A.Y. over standard text overrides.
-                  For example, type: *"volume full kar do"*, *"kholo notepad"*, or custom terminal actions.
-                </p>
-                
-                <form onSubmit={handleSendTextCommand} className="flex gap-2 mt-2">
-                  <input
-                    type="text"
-                    placeholder="Type command instruction here..."
-                    value={customCommand}
-                    onChange={(e) => setCustomCommand(e.target.value)}
-                    className="flex-1 bg-black border border-cyan-500/25 rounded px-4 py-2 text-xs text-white placeholder-cyan-900 outline-none focus:border-cyan-400"
-                  />
-                  <button
-                    type="submit"
-                    className="font-mono text-xs text-black bg-cyan-400 hover:bg-cyan-300 font-bold px-6 py-2 rounded active:scale-95 transition-all"
-                  >
-                    EXECUTE
-                  </button>
-                </form>
+                <div className="space-y-2 text-xs font-mono">
+                  <div className="flex justify-between p-2 bg-cyan-950/30 rounded border border-cyan-500/20">
+                    <span className="text-cyan-400">AMERICAS HUB</span>
+                    <span className="text-emerald-400 font-bold">ONLINE (2.1ms)</span>
+                  </div>
+                  <div className="flex justify-between p-2 bg-cyan-950/30 rounded border border-cyan-500/20">
+                    <span className="text-cyan-400">EUROPE CENTRAL</span>
+                    <span className="text-emerald-400 font-bold">ONLINE (14.5ms)</span>
+                  </div>
+                  <div className="flex justify-between p-2 bg-cyan-950/30 rounded border border-cyan-500/20">
+                    <span className="text-cyan-400">ASIA PACIFIC</span>
+                    <span className="text-emerald-400 font-bold">ONLINE (28.0ms)</span>
+                  </div>
+                  <div className="flex justify-between p-2 bg-cyan-950/30 rounded border border-cyan-500/20">
+                    <span className="text-cyan-400">ORBITAL RELAY 01</span>
+                    <span className="text-cyan-300 font-bold">SYNCING...</span>
+                  </div>
+                </div>
               </div>
-              
-              <div className="border-t border-cyan-500/15 pt-4 mt-6 text-[10px] text-cyan-600 leading-relaxed">
-                <div>SYSTEM UPTIME: <span className="text-white">Active</span></div>
-                <div>SECURE PROTOCOL: <span className="text-white">AES-256 Bit</span></div>
-                <div>WI-FI CONNECTION: <span className="text-white">{serverUrl}</span></div>
+              <div className="glass-panel hud-corner p-5 rounded-xl space-y-3 flex-1 flex flex-col justify-between">
+                <h3 className="text-xs font-bold text-white tracking-widest uppercase border-b border-cyan-500/20 pb-2">
+                  🛡️ QUANTUM FIREWALL
+                </h3>
+                <p className="text-xs text-cyan-300/80 leading-relaxed font-mono">
+                  All inbound/outbound packets are encrypted using 512-bit quantum-resistant entanglement keys. Zero unauthorized intrusion attempts detected.
+                </p>
+                <div className="p-3 bg-emerald-950/20 border border-emerald-500/30 rounded text-center text-emerald-400 font-mono font-bold text-xs">
+                  ⚡ THREAT LEVEL: ZERO
+                </div>
               </div>
             </div>
           </div>
@@ -752,30 +785,16 @@ export default function Home() {
             <Terminal logs={logs} onClear={() => setLogs([])} />
           </div>
         )}
-
-        {/* DEFAULT DATABASE / NETWORK TAB FALLBACK PLACES */}
-        {(activeTab === "DATABASE" || activeTab === "NETWORK") && (
-          <div className="flex-1 flex flex-col items-center justify-center border border-cyan-500/20 bg-cyan-950/5 p-12 rounded animate-fade-in text-center">
-            <span className="text-2xl mb-2">📡</span>
-            <h3 className="text-sm font-bold text-white tracking-widest uppercase mb-1">{activeTab} MODULE DIRECTORY</h3>
-            <p className="text-[10px] text-cyan-600 tracking-wider">
-              Access codes active. Security systems cleared. Standby for remote payload stream configurations...
-            </p>
-            <button
-              onClick={() => setActiveTab("DASHBOARD")}
-              className="mt-6 border border-cyan-500/35 hover:border-cyan-400 px-4 py-1.5 rounded text-[10px] tracking-widest font-bold uppercase transition-all bg-cyan-950/10 active:scale-95"
-            >
-              Back to HUD
-            </button>
-          </div>
-        )}
       </div>
 
       {/* HUD FOOTER PANEL */}
-      <footer className="w-full max-w-7xl flex items-center justify-between border-t border-cyan-500/10 pt-2 mt-6 text-[8px] text-cyan-700 font-semibold tracking-widest uppercase">
-        <span>F.R.I.D.A.Y. HUD Core Interface</span>
-        <span>Secure WiFi Node: {serverUrl}</span>
-        <span>System Status: Optimal</span>
+      <footer className="w-full max-w-7xl flex flex-col sm:flex-row items-center justify-between border-t border-cyan-500/20 pt-4 mt-8 text-[10px] text-cyan-400 font-bold tracking-[0.2em] uppercase z-10 glass-panel px-6 py-2.5 rounded-xl">
+        <span className="flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+          <span>F.R.I.D.A.Y. NEURAL INTERFACE v9.5.2</span>
+        </span>
+        <span className="text-white">UPLINK NODE: <span className="text-cyan-300 font-mono">{serverUrl}</span></span>
+        <span className="text-emerald-400">CORE INTEGRITY: 100%</span>
       </footer>
 
     </main>

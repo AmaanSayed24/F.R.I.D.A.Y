@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import soundFX from "@/utils/SoundEffects";
 
 export default function SystemControls({ 
   volume, 
@@ -15,6 +16,7 @@ export default function SystemControls({
   const handleSubmitText = (e) => {
     e.preventDefault();
     if (!textVal.trim()) return;
+    soundFX.playClick();
     onSendTextCommand(textVal.trim());
     setTextVal("");
   };
@@ -22,67 +24,90 @@ export default function SystemControls({
   const handleLaunchCustom = (e) => {
     e.preventDefault();
     if (!customApp.trim()) return;
+    soundFX.playLaunch();
     onLaunchApp(customApp.trim());
     setCustomApp("");
   };
 
+  const handleAppClick = (appKey) => {
+    soundFX.playLaunch();
+    onLaunchApp(appKey);
+  };
+
+  const handleVolumeInput = (e) => {
+    onVolumeChange(parseInt(e.target.value));
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 z-10 relative">
       {/* Volume Controller Slider */}
-      <div className="border border-cyan-500/25 bg-black/60 p-4 rounded-lg shadow-md backdrop-blur-md">
-        <h3 className="font-mono text-xs text-cyan-400 font-bold uppercase mb-3 tracking-widest flex items-center justify-between">
-          <span>🔊 Volume Core Mixer</span>
-          <span className="text-cyan-300 font-mono text-sm">{volume}%</span>
+      <div className="glass-panel hud-corner p-5 rounded-xl">
+        <h3 className="font-mono text-xs text-white font-bold uppercase mb-4 tracking-[0.2em] flex items-center justify-between border-b border-cyan-500/20 pb-2">
+          <span className="flex items-center gap-2">
+            <span className="text-base">🔊</span>
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-cyan-200 to-cyan-400">
+              AUDIO NEURAL MIXER
+            </span>
+          </span>
+          <span className="text-cyan-300 font-mono text-sm font-black bg-cyan-950/60 px-2 py-0.5 rounded border border-cyan-500/40 shadow-[0_0_8px_rgba(34,211,238,0.4)]">
+            {volume}%
+          </span>
         </h3>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 py-2">
           <input
             type="range"
             min="0"
             max="100"
             value={volume}
-            onChange={(e) => onVolumeChange(parseInt(e.target.value))}
-            className="w-full h-1.5 bg-cyan-950 rounded-lg appearance-none cursor-pointer accent-cyan-500 outline-none transition-all hover:shadow-[0_0_8px_rgba(6,182,212,0.6)]"
+            onChange={handleVolumeInput}
+            onMouseUp={() => soundFX.playClick()}
+            onTouchEnd={() => soundFX.playClick()}
+            className="w-full h-2 bg-cyan-950/80 rounded-lg appearance-none cursor-pointer accent-cyan-400 outline-none transition-all hover:shadow-[0_0_12px_rgba(34,211,238,0.8)]"
           />
         </div>
       </div>
 
       {/* Launcher Grid */}
-      <div className="border border-cyan-500/25 bg-black/60 p-4 rounded-lg shadow-md backdrop-blur-md">
-        <h3 className="font-mono text-xs text-cyan-400 font-bold uppercase mb-3 tracking-widest">
-          🚀 App Launcher Registry
+      <div className="glass-panel hud-corner p-5 rounded-xl">
+        <h3 className="font-mono text-xs text-white font-bold uppercase mb-4 tracking-[0.2em] border-b border-cyan-500/20 pb-2 flex items-center gap-2">
+          <span className="text-base">🚀</span>
+          <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-cyan-200 to-cyan-400">
+            APPLICATION LAUNCH MATRIX
+          </span>
         </h3>
         
         {/* Registry Buttons */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
           {Object.keys(registeredApps).length === 0 ? (
-            <div className="col-span-full font-mono text-xs text-cyan-800 animate-pulse py-2">
-              No registry keys found...
+            <div className="col-span-full font-mono text-xs text-cyan-600 animate-pulse py-4 text-center border border-dashed border-cyan-500/20 rounded">
+              &gt; No registry keys detected in system kernel...
             </div>
           ) : (
             Object.keys(registeredApps).map((appKey) => (
               <button
                 key={appKey}
-                onClick={() => onLaunchApp(appKey)}
-                className="font-mono text-[10px] text-cyan-400 border border-cyan-500/30 hover:border-cyan-400 hover:text-white px-3 py-2 rounded transition-all bg-cyan-950/15 hover:bg-cyan-900/30 active:scale-95 text-left capitalize truncate shadow shadow-cyan-950"
+                onClick={() => handleAppClick(appKey)}
+                className="font-mono text-xs text-cyan-300 border border-cyan-500/40 hover:border-white hover:text-white px-3.5 py-2.5 rounded-lg transition-all bg-cyan-950/20 hover:bg-cyan-500/20 active:scale-95 text-left capitalize truncate shadow-[0_0_10px_rgba(6,182,212,0.15)] hover:shadow-[0_0_18px_rgba(34,211,238,0.5)] flex items-center gap-2 font-semibold"
               >
-                ⚡ {appKey}
+                <span className="text-cyan-400 animate-pulse">⚡</span>
+                <span className="truncate">{appKey}</span>
               </button>
             ))
           )}
         </div>
 
         {/* Custom Application Input */}
-        <form onSubmit={handleLaunchCustom} className="mt-4 flex gap-2">
+        <form onSubmit={handleLaunchCustom} className="mt-5 flex gap-2.5">
           <input
             type="text"
-            placeholder="Launch by process name (e.g. calc, notepad)..."
+            placeholder="Launch by process identifier (e.g. calc, notepad, chrome)..."
             value={customApp}
             onChange={(e) => setCustomApp(e.target.value)}
-            className="flex-1 bg-black/60 border border-cyan-500/20 rounded px-3 py-1.5 text-xs text-white placeholder-cyan-800/80 outline-none focus:border-cyan-500 focus:shadow-[0_0_6px_rgba(6,182,212,0.2)] font-mono"
+            className="flex-1 bg-black/60 border border-cyan-500/30 rounded-lg px-4 py-2.5 text-xs text-white placeholder-cyan-700 outline-none focus:border-cyan-400 focus:shadow-[0_0_12px_rgba(34,211,238,0.3)] font-mono transition-all"
           />
           <button
             type="submit"
-            className="font-mono text-[10px] text-black bg-cyan-400 hover:bg-cyan-300 font-bold px-3 py-1.5 rounded transition-all active:scale-95 whitespace-nowrap"
+            className="font-mono text-xs text-black bg-gradient-to-r from-cyan-400 to-cyan-300 hover:from-white hover:to-cyan-200 font-extrabold px-5 py-2.5 rounded-lg transition-all active:scale-95 shadow-[0_0_15px_rgba(34,211,238,0.6)] whitespace-nowrap cursor-pointer"
           >
             BOOT
           </button>
@@ -90,23 +115,29 @@ export default function SystemControls({
       </div>
 
       {/* Manual Text Command Box */}
-      <div className="border border-cyan-500/25 bg-black/60 p-4 rounded-lg shadow-md backdrop-blur-md">
-        <h3 className="font-mono text-xs text-cyan-400 font-bold uppercase mb-3 tracking-widest">
-          ⌨️ Direct Interface Override
+      <div className="glass-panel hud-corner p-5 rounded-xl">
+        <h3 className="font-mono text-xs text-white font-bold uppercase mb-4 tracking-[0.2em] border-b border-cyan-500/20 pb-2 flex items-center gap-2">
+          <span className="text-base">⌨️</span>
+          <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-cyan-200 to-cyan-400">
+            DIRECT TERMINAL OVERRIDE
+          </span>
         </h3>
-        <form onSubmit={handleSubmitText} className="flex gap-2">
+        <p className="text-[11px] text-cyan-400/80 mb-4 font-mono leading-relaxed">
+          Inject manual vocal commands or system triggers directly into the AI neural network. For example: <span className="text-white italic">&quot;open notepad&quot;</span>, <span className="text-white italic">&quot;volume full kar do&quot;</span>, or system diagnostics.
+        </p>
+        <form onSubmit={handleSubmitText} className="flex gap-2.5">
           <input
             type="text"
-            placeholder="Type command (e.g., 'volume full kar do' or 'open paint')..."
+            placeholder="Type command override instruction..."
             value={textVal}
             onChange={(e) => setTextVal(e.target.value)}
-            className="flex-1 bg-black/60 border border-cyan-500/20 rounded px-3 py-2 text-xs text-white placeholder-cyan-800/80 outline-none focus:border-cyan-500 focus:shadow-[0_0_6px_rgba(6,182,212,0.2)] font-mono"
+            className="flex-1 bg-black/60 border border-cyan-500/30 rounded-lg px-4 py-2.5 text-xs text-white placeholder-cyan-700 outline-none focus:border-cyan-400 focus:shadow-[0_0_12px_rgba(34,211,238,0.3)] font-mono transition-all"
           />
           <button
             type="submit"
-            className="font-mono text-xs text-black bg-cyan-400 hover:bg-cyan-300 font-bold px-4 py-2 rounded transition-all active:scale-95"
+            className="font-mono text-xs text-black bg-gradient-to-r from-cyan-400 to-cyan-300 hover:from-white hover:to-cyan-200 font-extrabold px-6 py-2.5 rounded-lg transition-all active:scale-95 shadow-[0_0_15px_rgba(34,211,238,0.6)] cursor-pointer"
           >
-            SEND
+            DISPATCH
           </button>
         </form>
       </div>
